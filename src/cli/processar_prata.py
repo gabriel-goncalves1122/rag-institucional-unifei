@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 import time
 
 from core.config import DIRETORIO_BRONZE, DIRETORIO_PRATA

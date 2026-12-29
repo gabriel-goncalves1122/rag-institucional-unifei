@@ -1,22 +1,15 @@
-﻿import hashlib
-from io import BytesIO
+import hashlib
 import json
 import logging
 from pathlib import Path
 import time
 
-from docx import Document
-import numpy as np
-from PIL import Image
-import pymupdf
-import pymupdf4llm
 from rapidocr_onnxruntime import RapidOCR
 
 from core.config import VERSAO_PARSER_DOCS
 from core.modelos import ChunkPrata, MetadadosBronze, RegistroNotaCorte
+from ingestao.comum.escritor_bronze import escrever_atomico_texto
 from processamento.extrator_notas_corte import (
-    eh_documento_notas_corte,
-    extrair_notas_corte_de_pdf,
     gerar_chunks_resumo_notas_corte,
     salvar_notas_corte_parquet,
 )
@@ -25,7 +18,6 @@ from processamento.limpeza_documentos import (
     eh_conteudo_valido,
     extrair_ano_vigencia,
     limpar_texto_documento,
-    remover_cabecalhos_rodapes_repetidos,
     resolver_titulo_documento,
     segmentar_por_estrutura_normativa,
 )
@@ -40,54 +32,9 @@ from processamento.prata_documentos_io import (
     _carregar_registros_arquivos_bronze,
     _gravar_jsonl_atomico,
 )
+from processamento.prata_extratores_arquivo import extrair_texto_docx, processar_conteudo_pdf
 
 logger = logging.getLogger(__name__)
-
-
-def _extrair_paginas_pdf_texto(caminho: Path) -> list[str]:
-    paginas: list[str] = []
-    with pymupdf.open(caminho) as doc:
-        for pagina in doc:
-            paginas.append(pagina.get_text("text"))
-    return paginas
-
-
-def _extrair_paginas_pdf_markdown(caminho: Path) -> list[str]:
-    try:
-        paginas_md = pymupdf4llm.to_markdown(str(caminho), page_chunks=True, use_ocr=False)
-        if isinstance(paginas_md, list):
-            return [str(p.get("text", "")) for p in paginas_md]
-    except Exception as exc:
-        logger.debug("[prata:docs] Fallback para get_text em %s: %s", caminho.name, exc)
-    return _extrair_paginas_pdf_texto(caminho)
-
-
-def _extrair_paginas_pdf_ocr(caminho: Path, motor: RapidOCR, max_paginas: int = 20) -> list[str]:
-    """Aplica OCR página a página em PDFs escaneados usando PyMuPDF + RapidOCR."""
-    paginas: list[str] = []
-    with pymupdf.open(caminho) as doc:
-        for idx, pagina in enumerate(doc):
-            if idx >= max_paginas:
-                logger.warning("[prata:docs] OCR limitado às primeiras %d páginas de %s", max_paginas, caminho.name)
-                break
-            pix = pagina.get_pixmap(dpi=150)
-            img = Image.open(BytesIO(pix.tobytes("png"))).convert("RGB")
-            img.thumbnail((1400, 1400))
-            resultado, _ = motor(np.array(img))
-            linhas = [item[1].strip() for item in (resultado or []) if len(item) >= 2 and item[1].strip()]
-            paginas.append("\n".join(linhas))
-    return paginas
-
-
-def _extrair_texto_docx(caminho: Path) -> str:
-    doc = Document(str(caminho))
-    partes = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
-    for tabela in doc.tables:
-        for linha in tabela.rows:
-            celulas = [c.text.strip() for c in linha.cells if c.text.strip()]
-            if celulas:
-                partes.append(" | ".join(celulas))
-    return "\n".join(partes)
 
 
 def _adicionar_chunk_se_valido(
@@ -171,43 +118,6 @@ def _segmentar_e_adicionar(
     return adicionados, descartados
 
 
-def _processar_pdf(
-    caminho: Path,
-    meta: MetadadosBronze,
-    grupo: list[ChunkPrata],
-    hashes: set[str],
-    motor_ocr: RapidOCR | None,
-) -> tuple[bool, int, list[RegistroNotaCorte], RapidOCR | None, bool]:
-    """Processa um PDF (Notas de Corte, texto nativo, Markdown ou OCR). Retorna (ok, descartados, notas, motor_ocr, sem_texto)."""
-    paginas_brutas = _extrair_paginas_pdf_texto(caminho)
-    amostra_texto = "\n".join(paginas_brutas[:2])
-
-    if eh_documento_notas_corte(meta.slug, amostra_texto):
-        notas_pdf = extrair_notas_corte_de_pdf(caminho, meta.slug, url_fonte=str(meta.url))
-        if notas_pdf:
-            logger.info("[prata:notas_corte] %d registros tabulares extraídos de %s", len(notas_pdf), caminho.name)
-            return True, 0, notas_pdf, motor_ocr, False
-
-    if meta.contexto == "institucional_arquivos" and any(p.strip() for p in paginas_brutas):
-        paginas_brutas = _extrair_paginas_pdf_markdown(caminho)
-
-    paginas_limpas = [limpar_texto_documento(p) for p in remover_cabecalhos_rodapes_repetidos(paginas_brutas)]
-    if not any(paginas_limpas):
-        if meta.contexto != "cursos_arquivos":
-            logger.info("[prata:docs] Aplicando OCR em PDF escaneado (%s): %s", meta.contexto, caminho.name)
-            motor_ocr = motor_ocr or RapidOCR()
-            paginas_ocr = _extrair_paginas_pdf_ocr(caminho, motor_ocr)
-            paginas_limpas = [limpar_texto_documento(p) for p in remover_cabecalhos_rodapes_repetidos(paginas_ocr)]
-        if not any(paginas_limpas):
-            return False, 0, [], motor_ocr, True
-
-    texto_doc = "\n".join(p for p in paginas_limpas if p)
-    _, desc = _segmentar_e_adicionar(
-        grupo, hashes, meta, texto=texto_doc, tipo_conteudo="documento_pdf", prefixo_id="n", links=[]
-    )
-    return True, desc, [], motor_ocr, False
-
-
 def processar_documentos_para_prata(diretorio_bronze: Path, diretorio_prata: Path) -> list[ChunkPrata]:
     """Processa documentos da Bronze para a Prata com cache incremental por SHA-256."""
     inicio = time.perf_counter()
@@ -259,18 +169,24 @@ def processar_documentos_para_prata(diretorio_bronze: Path, diretorio_prata: Pat
             continue
 
         if formato == "pdf":
-            ok, desc, notas_pdf, motor_ocr, sem_texto = _processar_pdf(caminho, meta, grupo, hashes, motor_ocr)
+            texto_doc, notas_pdf, motor_ocr, sem_texto = processar_conteudo_pdf(caminho, meta, motor_ocr)
             if sem_texto:
                 pdfs_sem_texto.append(caminho.name)
                 continue
-            if ok:
+            if notas_pdf:
+                extraidos += 1
+                registros_notas_corte.extend(notas_pdf)
+                novo_manifesto[chave_doc] = assinatura
+            elif texto_doc:
+                _, desc = _segmentar_e_adicionar(
+                    grupo, hashes, meta, texto=texto_doc, tipo_conteudo="documento_pdf", prefixo_id="n", links=[]
+                )
                 extraidos += 1
                 descartados += desc
-                registros_notas_corte.extend(notas_pdf)
                 novo_manifesto[chave_doc] = assinatura
 
         elif formato == "docx":
-            texto = limpar_texto_documento(_extrair_texto_docx(caminho))
+            texto = limpar_texto_documento(extrair_texto_docx(caminho))
             if not texto:
                 continue
             extraidos += 1

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import re
 
@@ -8,12 +8,12 @@ from indexacao.repositorio_duckdb import NotaCorteConsulta, ResultadoBuscaOuro
 def _curso_para_trecho(curso: CursoEstruturado) -> ResultadoBuscaOuro:
     texto = (
         f"Curso: {curso.nome} | Campus: {curso.campus}\n"
-        f"Unidade AcadÃªmica: {curso.unidade_academica}\n"
+        f"Unidade Acadêmica: {curso.unidade_academica}\n"
         f"Coordenador(a): {curso.coordenador}\n"
-        f"DuraÃ§Ã£o: {curso.duracao} | Turno: {curso.turno}\n"
+        f"Duração: {curso.duracao} | Turno: {curso.turno}\n"
         f"E-mail: {curso.email}\n"
-        f"Links: [PÃ¡gina do Curso]({curso.url_curso}) | "
-        f"[Projeto PedagÃ³gico (PPC) no SIGAA]({curso.url_ppc_sigaa}) | "
+        f"Links: [Página do Curso]({curso.url_curso}) | "
+        f"[Projeto Pedagógico (PPC) no SIGAA]({curso.url_ppc_sigaa}) | "
         f"[e-MEC]({curso.url_emec})"
     )
     return ResultadoBuscaOuro(
@@ -34,7 +34,7 @@ _TERMOS_NOTAS_CORTE = (
     "nota de corte",
     "notas de corte",
     "concorrencia",
-    "concorrÃªncia",
+    "concorrência",
     "candidato por vaga",
     "candidato/vaga",
     "c x v",
@@ -80,8 +80,8 @@ def _formatar_notas_corte_para_trecho(
         contexto="cops_arquivos",
         slug="candidato-vaga-nota-de-corte",
         tipo_conteudo="fato_notas_corte",
-        titulo=f"Notas de Corte Oficiais â€” {nome_curso}",
-        secao="Consulta AnalÃ­tica (SISU)",
+        titulo=f"Notas de Corte Oficiais — {nome_curso}",
+        secao="Consulta Analítica (SISU)",
         campus=notas[0].campus,
         texto="\n".join(linhas),
         url_fonte="https://prg.unifei.edu.br/cops/candidato-vaga-nota-de-corte/",
@@ -99,7 +99,7 @@ def _extrair_filtros_nota_corte(pergunta: str) -> tuple[int | None, str | None]:
     m_mod = _RE_MODALIDADE_CONSULTA.search(pergunta)
     if m_mod:
         modalidade = m_mod.group(1).upper()
-    elif "ampla concorrencia" in pergunta.lower() or "ampla concorrÃªncia" in pergunta.lower():
+    elif "ampla concorrencia" in pergunta.lower() or "ampla concorrência" in pergunta.lower():
         modalidade = "AC"
     else:
         modalidade = None
@@ -117,13 +117,13 @@ _TERMOS_RANKING_NOTAS = (
     "ranking",
 )
 _RE_LISTA_CURSOS = re.compile(
-    r"\b(?:quais\s+(?:sao\s+|sÃ£o\s+)?(?:os\s+)?cursos|lista\s+de\s+cursos|cursos\b.*\b(?:area|Ã¡rea|computacao|computaÃ§Ã£o|engenharia|oferecem|existem|ofertados|oferecidos|tem))\b",
+    r"\b(?:quais\s+(?:sao\s+|são\s+)?(?:os\s+)?cursos|lista\s+de\s+cursos|cursos\b.*\b(?:area|área|computacao|computação|engenharia|oferecem|existem|ofertados|oferecidos|tem))\b",
     re.I,
 )
 _AREAS_CURSOS = (
-    "computacao", "computaÃ§Ã£o", "engenharia", "licenciatura",
-    "administracao", "administraÃ§Ã£o", "fisica", "fÃ­sica",
-    "matematica", "matemÃ¡tica", "quimica", "quÃ­mica", "software",
+    "computacao", "computação", "engenharia", "licenciatura",
+    "administracao", "administração", "fisica", "física",
+    "matematica", "matemática", "quimica", "química", "software",
 )
 
 
@@ -150,7 +150,7 @@ def _formatar_ranking_para_trecho(
         slug="candidato-vaga-nota-de-corte",
         tipo_conteudo="fato_notas_corte",
         titulo=titulo_ranking,
-        secao="Ranking AnalÃ­tico (SISU)",
+        secao="Ranking Analítico (SISU)",
         campus=notas[0].campus,
         texto="\n".join(linhas),
         url_fonte="https://prg.unifei.edu.br/cops/candidato-vaga-nota-de-corte/",
@@ -163,7 +163,7 @@ def _formatar_lista_cursos_para_trecho(
     campus: str | None,
 ) -> ResultadoBuscaOuro:
     linhas = [
-        f"- {c.nome} ({c.campus}, {c.turno or 'Turno nÃ£o informado'}, {c.duracao or 'DuraÃ§Ã£o nÃ£o informada'}) â€” [PÃ¡gina]({c.url_curso})"
+        f"- {c.nome} ({c.campus}, {c.turno or 'Turno não informado'}, {c.duracao or 'Duração não informada'}) — [Página]({c.url_curso})"
         for c in cursos[:25]
     ]
     if len(cursos) > 25:
@@ -174,7 +174,7 @@ def _formatar_lista_cursos_para_trecho(
         contexto="cursos_estruturados",
         slug="cursos",
         tipo_conteudo="lista_cursos",
-        titulo=f"Cursos de GraduaÃ§Ã£o da UNIFEI ({esc})",
+        titulo=f"Cursos de Graduação da UNIFEI ({esc})",
         secao=f"Total listado: {len(cursos)} cursos",
         campus=campus or "geral",
         texto="\n".join(linhas),

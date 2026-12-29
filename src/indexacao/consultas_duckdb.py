@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 import re
@@ -72,7 +72,7 @@ def executar_busca_hibrida(
     *,
     diversificar_por_doc: bool = True,
 ) -> list[ResultadoBuscaOuro]:
-    """Executa busca hÃ­brida (Vetorial + BM25 via RRF) com bÃ´nus de tÃ­tulo, vigÃªncia e diversidade por documento."""
+    """Executa busca híbrida (Vetorial + BM25 via RRF) com bônus de título, vigência e diversidade por documento."""
     conn.execute("LOAD fts;")
 
     condicoes: list[str] = []

@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 from core.modelos import ChunkPrata, CursoEstruturado, RegistroNotaCorte
 from indexacao.repositorio_duckdb import RepositorioOuroDuckDB

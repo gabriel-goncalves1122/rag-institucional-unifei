@@ -78,7 +78,7 @@ São **50 cursos de graduação** distribuídos em 5 páginas de listagem por ca
   - Pouso Alegre (3 cursos): [`/cursos/cursos-pouso-alegre/`](https://prg.unifei.edu.br/cursos/cursos-pouso-alegre/)
   - EaD (3 cursos): [`/cursos/cursos-distancia/`](https://prg.unifei.edu.br/cursos/cursos-distancia/)
   - Semipresencial (1 curso): [`/cursos/cursos-semipresencial/`](https://prg.unifei.edu.br/cursos/cursos-semipresencial/)
-- **Detalhamento completo:** ver [03-mapeamento-cursos-e-contatos.md](03-mapeamento-cursos-e-contatos.md).
+- **Detalhamento completo:** ver [mapeamento-cursos-e-contatos.md](mapeamento-cursos-e-contatos.md).
 - **Uso futuro no RAG:** Responder dúvidas como *"Quais engenharias existem em Itabira?"*, *"Tem curso de IA em Pouso Alegre?"*, *"Onde vejo a grade/PPC de Ciência da Computação?"* e alertar sobre cursos em extinção.
 
 ---

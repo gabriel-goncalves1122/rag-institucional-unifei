@@ -74,6 +74,7 @@ def test_expandir_consulta_sinonimos_coloquiais() -> None:
     assert "desligamento" in expandir_consulta("Como faço pra não jubilar?")
     assert "frequência" in expandir_consulta("Quantas faltas reprovam?")
     assert "2ª via" in expandir_consulta("Perdi meu diploma, como tiro outro?")
+    assert "eduroam" in expandir_consulta("Tem wi-fi na faculdade?")
 
 
 def test_detectar_campus_na_consulta() -> None:

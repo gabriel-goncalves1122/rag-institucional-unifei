@@ -1,50 +1,15 @@
 import re
 import unicodedata
 
+from indexacao.consulta_sinonimos import (  # noqa: F401
+    _SINONIMOS,
+    decompor_consulta_composta,
+    expandir_consulta,
+    normalizar_tokens as _normalizar_tokens,
+)
 from indexacao.repositorio_duckdb import ResultadoBuscaOuro
 
-_SINONIMOS: dict[str, str] = {
-    "bandejao": "restaurante universitário RU",
-    "bandeijao": "restaurante universitário RU",
-    "ru": "restaurante universitário RU",
-    "jubilar": "desligamento jubilamento norma graduação",
-    "jubilamento": "desligamento jubilamento norma graduação",
-    "faltas": "frequência mínima reprovação faltas graduação",
-    "falta": "frequência mínima reprovação faltas graduação",
-    "perdi": "2ª via segunda via",
-    "remanescentes": "vagas remanescentes transferência portador diploma",
-    "extensao": "curricularização extensão 10% carga horária resolução cepead 66",
-    "simultanea": "Lei 12.089 matrícula simultânea dois cursos graduação",
-    "graduacoes": "Lei 12.089 matrícula simultânea dois cursos graduação",
-    "eduroam": "eduroam rede sem fio wi-fi tutorial",
-    "wifi": "eduroam rede sem fio wi-fi tutorial",
-    "wi-fi": "eduroam rede sem fio wi-fi tutorial",
-    "transferencia": "transferência externa interna vagas remanescentes portador diploma",
-    "requerimento": "requerimentos formulário solicitação prg",
-    "ingresso": "opções ingresso vestibular seriado sisu transferência",
-    "licenciatura": "cursos itajubá distância física licenciatura",
-    "trancar": "suspensão programa graduação trancamento",
-    "tranca": "suspensão programa graduação trancamento",
-    "trancamento": "suspensão programa graduação trancamento",
-    "enem": "SISU ENEM ingresso notas",
-    "ajuste": "ajuste matrícula disciplinas cpaa",
-    "estagio": "estágio termo compromisso TCE cceae",
-    "bolsa": "bolsas permanência assistência estudantil",
-    "auxilio": "auxílio permanência assistência estudantil",
-    "moradia": "moradia estudantil residência",
-    "alojamento": "moradia estudantil residência",
-    "trote": "trote norma disciplinar proibição",
-}
 
-
-def _normalizar_tokens(texto: str) -> set[str]:
-    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
-    return set(re.findall(r"[a-z0-9]+", sem_acento.lower()))
-
-
-def detectar_campus_na_consulta(consulta: str) -> str | None:
-    """Detecta menção explícita a um campus ou modalidade na pergunta."""
-    sem_acento = unicodedata.normalize("NFKD", consulta).encode("ascii", "ignore").decode("ascii").lower()
 def detectar_campi_na_consulta(consulta: str) -> list[str]:
     """Identifica todos os campi citados explicitamente na consulta."""
     sem_acento = unicodedata.normalize("NFKD", consulta).encode("ascii", "ignore").decode("ascii").lower()
@@ -86,8 +51,6 @@ _MARCADORES_DEPENDENCIA = (
     "dele", "dela", "e no outro", "e na outra", "qual o prazo",
     "esse curso", "essa cota", "nesse curso", " lá", " la?",
 )
-
-
 _ANAFORAS_ENTIDADE = (
     "esse curso", "essa cota", "nesse curso", "nisso", "disso",
     "dele", "dela", "e no outro", "e na outra", " lá", " la?",
@@ -154,41 +117,6 @@ def houve_troca_de_assunto_semantica(
         return False
     cosseno = sum(x * y for x, y in zip(emb_atual, emb_anterior, strict=True)) / (norm_a * norm_b)
     return cosseno < limiar
-
-
-def expandir_consulta(consulta: str) -> str:
-    """Adiciona termos institucionais equivalentes a gírias/sinônimos comuns na consulta."""
-    tokens = _normalizar_tokens(consulta)
-    extras: list[str] = []
-    for chave, expansao in _SINONIMOS.items():
-        if chave in tokens and expansao not in extras:
-            extras.append(expansao)
-    if not extras:
-        return consulta
-    return f"{consulta} ({' '.join(extras)})"
-
-
-_RE_SEPARADOR_COMPOSTO = re.compile(r"(?:,\s*e\s+|\s+e\s+|\s*;\s*|\?\s+)", re.IGNORECASE)
-
-
-def decompor_consulta_composta(consulta: str, max_subconsultas: int = 3) -> list[str]:
-    """Decompõe perguntas longas/compostas em sub-consultas para evitar diluição do embedding."""
-    limpa = consulta.strip()
-    if len(limpa) < 45:
-        return [limpa]
-
-    partes = [p.strip(" ?.,;") for p in _RE_SEPARADOR_COMPOSTO.split(limpa) if p.strip()]
-    subconsultas_validas = [p for p in partes if len(p) >= 18 and len(p.split()) >= 3]
-    if len(subconsultas_validas) <= 1:
-        return [limpa]
-
-    resultado = [limpa]
-    for sub in subconsultas_validas:
-        if sub not in resultado:
-            resultado.append(sub)
-        if len(resultado) >= max_subconsultas:
-            break
-    return resultado
 
 
 def _familia_titulo(titulo: str) -> str:

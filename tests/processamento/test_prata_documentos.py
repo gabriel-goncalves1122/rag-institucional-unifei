@@ -44,3 +44,45 @@ def test_segmentar_por_estrutura_normativa_preserva_artigos() -> None:
     assert len(chunks) >= 2
     assert any("Art. 1º" in c[1] for c in chunks)
     assert any("Art. 2º" in c[1] for c in chunks)
+
+
+def test_processar_documentos_para_prata_e_cache_incremental(tmp_path) -> None:
+    import json
+    from processamento.prata_documentos import processar_documentos_para_prata
+
+    bronze = tmp_path / "bronze"
+    prata = tmp_path / "prata"
+    bronze.mkdir()
+
+    doc_html = bronze / "documentos_doc__norma-teste.html"
+    doc_html.write_text(
+        "<html><body><main><h1>Norma de Teste</h1>"
+        "<p>Art. 1º Esta norma regulamenta o programa acadêmico de graduação da UNIFEI em todos os campi.</p>"
+        "</main></body></html>",
+        encoding="utf-8",
+    )
+    prov = bronze / "documentos_arquivos__proveniencia.json"
+    prov.write_text(
+        json.dumps(
+            [
+                {
+                    "contexto": "documentos_arquivos",
+                    "slug": "norma-teste",
+                    "url": "https://prg.unifei.edu.br/documentos/norma-teste/",
+                    "status_code": 200,
+                    "sha256": "b" * 64,
+                    "coletado_em_utc": "2026-01-01T00:00:00Z",
+                    "caminho_html": doc_html.as_posix(),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    chunks_1 = processar_documentos_para_prata(bronze, prata)
+    assert len(chunks_1) == 1
+    assert (prata / ".manifesto_documentos.json").exists()
+
+    chunks_2 = processar_documentos_para_prata(bronze, prata)
+    assert len(chunks_2) == 1
+    assert chunks_2[0].hash_conteudo == chunks_1[0].hash_conteudo

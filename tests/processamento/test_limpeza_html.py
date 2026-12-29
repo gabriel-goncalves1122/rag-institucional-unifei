@@ -1,4 +1,4 @@
-﻿from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup
 
 from processamento.limpeza_html import (
     extrair_acordeoes_elementor,
