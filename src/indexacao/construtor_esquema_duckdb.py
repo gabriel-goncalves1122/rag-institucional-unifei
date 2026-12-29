@@ -105,6 +105,8 @@ def popular_chunks_rag(
         )
         """
     )
+    if not isinstance(dimensao, int) or isinstance(dimensao, bool) or dimensao <= 0:
+        raise ValueError(f"dimensao de embedding inválida: {dimensao!r}")
     conn.execute(
         f"""
         CREATE TABLE fato_chunks_rag (

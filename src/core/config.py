@@ -3,7 +3,7 @@ from pathlib import Path
 
 RAIZ_PROJETO: Path = Path(__file__).resolve().parents[2]
 DIRETORIO_DADOS: Path = RAIZ_PROJETO / "data"
-ARQUIVO_LOG: Path = RAIZ_PROJETO / "pipeline.log"
+ARQUIVO_LOG: Path = RAIZ_PROJETO / "logs" / "pipeline.log"
 DIRETORIO_BRONZE: Path = DIRETORIO_DADOS / "bronze"
 DIRETORIO_PRATA: Path = DIRETORIO_DADOS / "prata"
 DIRETORIO_OURO: Path = DIRETORIO_DADOS / "ouro"

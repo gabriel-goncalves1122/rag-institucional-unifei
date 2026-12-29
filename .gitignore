@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .env
 data/
+logs/
 pipeline.log
 *.parquet
 *.duckdb
